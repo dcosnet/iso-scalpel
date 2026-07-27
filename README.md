@@ -236,7 +236,7 @@ python -m pytest                 # test suite
 
 ## License
 
-Copyright © 2025 Jeremy Anderson <info@dcos.net>.
+Copyright © 2026 Jeremy Anderson <info@dcos.net>.
 
 GPL-2.0. See [LICENSE](LICENSE) for the full text. This program comes
 with ABSOLUTELY NO WARRANTY.
