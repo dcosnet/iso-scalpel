@@ -1,0 +1,25 @@
+# MANIFEST.in — controls which files are included in the source tarball.
+# Copyright (C) 2025 Jeremy Anderson <info@dcos.net>
+# Licensed under GPL v2 — see LICENSE.
+
+include README.md
+include QUICKSTART.md
+include BLOG.md
+include LICENSE
+include MANIFEST.in
+include requirements.txt
+include pytest.ini
+
+recursive-include iso_scalpel *.py
+recursive-include resources *
+recursive-include tests *.py *.md
+
+# Exclude dev/build artifacts
+global-exclude __pycache__
+global-exclude *.py[cod]
+global-exclude .DS_Store
+global-exclude *.swp
+prune .venv
+prune .git
+prune build
+prune dist
