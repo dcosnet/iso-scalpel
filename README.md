@@ -1,8 +1,7 @@
 # ISO Scalpel
 
 A disc-image editor for ISO 9660 and UDF, built with PySide6 (Qt 6) and
-[pycdlib](https://github.com/clalancette/pycdlib). Runs as a graphical
-application or from the command line.
+[pycdlib](https://github.com/clalancette/pycdlib). Runs as a gui or cli.
 
 **Author:** Jeremy Anderson · <info@dcos.net> · <https://dcos.net>
 **License:** GPL-2.0
