@@ -1,98 +1,81 @@
-# ISO Scalpel 1.1.0
+# ISO Scalpel 1.2.0
 
-I just released ISO Scalpel 1.1.0 — a disc-image editor I wrote in Python. It edits ISO 9660 and UDF images through a graphical interface or a command-line tool. No web browser, no Electron, no runtime dependencies beyond Python and Qt.
+ISO Scalpel is a disc-image editor I wrote in Python on top of pycdlib. It
+edits ISO 9660 images with Joliet, Rock Ridge and UDF, and El Torito boot
+records, from a Qt window or from the command line.
 
-## Why I Built It
+## What 1.2.0 fixes
 
-I wanted a graphical ISO editor that supported UDF. The existing GUI editors are stuck in the mid-2000s — GTK+ 2 interfaces, no UDF, no EFI boot, and codebases that haven't seen a commit in years. The command-line tools (`xorriso`, `genisoimage`) work, but nobody can remember the flags.
+The biggest fix is in saving. pycdlib does not load an image into
+memory; when it writes, it copies the unchanged files out of the image it
+opened. ISO Scalpel 1.1 wrote straight over that same file, so adding one
+file to an existing image and saving in place truncated the source while
+pycdlib was still reading it, and the older files came out as garbage.
+The CLI `add`, `rm` and `boot` commands always saved in place, so they
+were the easiest way to hit it. 1.2.0 writes to a scratch file beside
+the target and renames it over the original. The open handle still
+points at the old data, so later saves in the same session read correct
+bytes, and a failed or cancelled save leaves the original untouched.
 
-## Architecture
+The rest of the fixes come from treating the four naming conventions as
+what they are: separate directory trees.
 
-ISO Scalpel is split into two layers. `iso_handler.py` is the engine — it wraps pycdlib and never imports PySide6. Every operation (create, open, save, add, remove, rename, extract, boot, metadata) goes through this one module. `diff.py` is the same: a filesystem diff engine with no Qt dependency. The GUI layer (`main_window.py`, the panes, the dialogs) is a thin shell that calls into the handler and redraws.
+- **Rock Ridge names.** pycdlib keeps Rock Ridge names on the ISO 9660
+  records and reaches them through `rr_path`. 1.1 listed the Rock Ridge
+  view through `iso_path`, so it showed `BIG.BIN;1` where it should show
+  `big.bin`, and `extract /big.bin` failed.
+- **Folder delete.** pycdlib removes a file from every tree given any one
+  path, but a folder only from the trees you name, and only when it is
+  empty. 1.2.0 empties the folder first and names it in the
+  ISO 9660, Joliet and UDF trees together.
+- **Finding the same folder in another tree.** A folder called `My Docs`
+  is `MY_DOCS` in ISO 9660 and `My Docs` in Joliet. Instead of guessing
+  the mangled name, the handler matches the folder by name among the
+  parent's subfolders in each tree, so adds land in the right place on
+  images other tools wrote.
+- **Rename.** pycdlib reads added files when it writes, not when you add
+  them. Rename copied the entry to a scratch folder, re-added it and
+  deleted the folder, so the next save failed. The copy stays until the
+  image is closed.
 
-This matters because the build environment I develop in has no display server. I can run the full test suite — every feature, including UDF and boot — without a GUI. The same engine powers the CLI.
+Opened images also report what is really in them: interchange level,
+block size, Joliet level, Rock Ridge version, UDF revision, and the boot
+image, catalog, platform, media and load size of the El Torito record.
+In 1.1 those fields showed defaults. Dates are decoded too (ISO 9660
+stores years since 1900 and a zone offset in 15-minute steps), so the
+Date column fills in and the diff can see date changes.
 
-The GUI uses a split-navigation layout: two panes, each with breadcrumb navigation, back/forward/up history, a live filter box, and tabs. Either pane can host the filesystem or the ISO image, and they can be swapped with one keystroke. I did not copy the layout of any existing ISO editor.
+## New in the CLI
 
-## What's New in 1.1.0
-
-Two features: a command-line interface and a filesystem diff mode.
-
-The CLI (`cli.py`) exposes every operation the GUI does. `new`, `list`, `info`, `add`, `extract`, `rm`, `boot`, and `diff` subcommands, each with options for the naming convention and extensions. You can build an image, add files to it, configure boot, and save it from a single command. The CLI is the same engine as the GUI — no duplicated logic.
-
-The diff mode compares two ISO images at the filesystem level. It walks both directory trees, matches entries by path, and reports which were added, removed, modified, or unchanged. It does not compare file contents — only names, sizes, and dates. The output looks like a unified diff:
+`label`, `mkdir` and `mv` join `new`, `list`, `info`, `add`, `extract`,
+`rm`, `boot` and `diff`, so everything the GUI does to an image can be
+scripted. The CLI moved into the package (`iso_scalpel.cli`), and
+`pip install .` or `pipx install .` gives you `iso-scalpel-cli` next to
+the `iso-scalpel` GUI command.
 
 ```
---- old.iso
-+++ new.iso
-
-2 added, 1 removed, 1 modified, 14 unchanged
-
- + /newfile.txt  (2048 bytes)
- - /oldfile.txt  (1024 bytes)
- M /readme.txt  (12 -> 48 bytes)
-
-(14 entries unchanged)
+$ iso-scalpel-cli new disc.iso --joliet 3 --rock-ridge 1.09 --add ./docs
+$ iso-scalpel-cli mv disc.iso /docs papers
+$ iso-scalpel-cli label disc.iso --volume ARCHIVE --publisher "Me"
+$ iso-scalpel-cli diff old.iso disc.iso
 ```
 
-In the GUI, the same comparison is available under Tools → Compare Images (`Ctrl+D`). It opens a dialog where you pick two images and get a color-coded tree: green for added, red for removed, amber for modified, grey for unchanged.
+## What it does not do
 
-## The Engine
+Deleting a folder from an image built by xorriso or mkisofs trips a
+pycdlib 1.22 path-table check and fails; the image stays as it was. The
+diff compares names, sizes and dates, not contents. Rename gives the
+entry new timestamps. These are listed under Known issues in the README.
 
-pycdlib treats ISO 9660, Rock Ridge, Joliet, and UDF as four parallel directory trees. When you add a file, it gets written into all four — with the same data, but four directory entries pointing at it. The handler keeps an in-memory tree that tracks each directory's path in every convention, so a single `add_file` call resolves the path across all four and hands them to pycdlib together.
-
-ISO 9660 level 1 names are mangled to upper-case 8.3 with a `;1` version suffix. `My Vacation Photos.jpeg` becomes `MY_VACAT.JPE;1`. The handler checks for collisions and appends a numeric suffix (`MY_VACAT_2.JPE;1`) until it finds a free slot. The original name is preserved in the Rock Ridge, Joliet, and UDF trees.
-
-El Torito boot is supported for both BIOS (platform ID 0) and EFI (platform ID 0xEF), with the boot-info-table patch that ISOLINUX images expect. The boot catalog is generated for every enabled naming convention.
-
-## Build It
+## Get it
 
 ```sh
-tar xzf iso-scalpel-1.1.0.tar.gz
-cd iso_scalpel_py
-python3 -m venv .venv
-source .venv/bin/activate
+tar xzf iso-scalpel-1.2.0.tar.gz
+cd iso-scalpel
+python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-
 python main.py              # GUI
 python cli.py --help        # CLI
 ```
 
-Config lives at `~/.config/iso-scalpel/settings.json` and is created on first run.
-
-## Quality Assurance Pass
-
-The 1.1.0 release went through a senior-team QA pass — a QA analyst, a
-Linux engineer, an architect, an admin, and a DevOps project manager
-each signed off on production readiness. The pass applied PEP 8,
-POSIX, SEI CERT, and MISRA-aligned discipline uniformly:
-
-- **Dispatch tables over if/elif chains.** Flag parsing, name-type
-  resolution, distro package-manager selection, and diff-status
-  formatting are all flat lookup tables now, so adding a switch or a
-  distro is a one-line append.
-- **Comprehensions and `next()` over explicit loops** in the pure
-  filter/map spots (`list_dir`, `available_name_types`, the
-  modified-time probe in `from_pycdlib`).
-- **Narrow exception handling.** Every `except Exception` was either
-  narrowed to a specific tuple (`PyCdlibException`, `OSError`,
-  `ValueError`, `KeyError`) or marked as a deliberate top-level error
-  boundary with an auditable `# noqa: BLE001 -- <reason>` comment.
-  This surfaced two latent bugs the blind excepts had been hiding:
-  `_read_boot_info` probed a non-existent pycdlib attribute, and
-  `_image_size` treated `logical_block_size` as a property when it is
-  a method. Both are fixed.
-- **Step-down / guard clauses** at every choice fork, with the unhappy
-  path returning early so the main logic sits at the top indentation
-  level.
-- **Locked-in standards.** A `[tool.ruff]` block in `pyproject.toml`
-  selects the E/W/F/I/B/C4/SIM/UP/S/BLE/RUF/EXE rule families and
-  per-file ignores for the legitimate exceptions (tests use `assert`;
-  entry points insert on `sys.path` before imports). `ruff check .`
-  is part of the definition of done.
-
-## What's Next
-
-The roadmap for 1.2 is straightforward: add file-content diffing as an option (byte-for-byte and SHA-256), add a verify-image command that checks the filesystem against the recorded metadata, and improve the CLI output formatting. I'm also considering an `iso-scalpel` console-script entry point so `pip install` gives you a command on your PATH.
-
-The repository is at git.dcos.net. It's GPL-2.0, and contributions are welcome.
+Source: <https://github.com/dcosnet/iso-scalpel>. GPL-2.0-or-later.

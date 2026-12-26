@@ -25,6 +25,7 @@ The UI wants a single, consistent shape, so ``IsoRecord`` normalises them.
 
 from __future__ import annotations
 
+import calendar
 import enum
 import time
 from dataclasses import dataclass
@@ -91,6 +92,7 @@ class IsoRecord:
     name_type: NameType
     modified: float | None = None   # epoch seconds
     record: object = None     # the underlying pycdlib record (advanced use)
+    is_symlink: bool = False  # Rock Ridge symbolic link
 
     # -- convenience -------------------------------------------------------
     @property
@@ -136,15 +138,17 @@ class IsoRecord:
             except (TypeError, ValueError):
                 size = 0
 
-        # Display name
+        # Display name: ISO9660 without the ';1' version suffix, Rock Ridge
+        # from the NM entry on the ISO9660 record, Joliet/UDF as stored.
+        rr = getattr(rec, "rock_ridge", None)
         if name_type == NameType.ISO9660:
             name = _format_iso9660_name(raw_ident)
+        elif name_type == NameType.ROCK_RIDGE and rr is not None:
+            name = _decode(rr.name())
         else:
             name = _decode(raw_ident)
 
-        # Strip a leading version like ';1' on ISO9660 names for display
-        if name_type == NameType.ISO9660 and ";" in name:
-            name = name.split(";", 1)[0]
+        is_symlink = bool(rr is not None and rr.is_symlink())
 
         # Modified time: take the first attribute that yields a usable epoch.
         _TIME_ATTRS = ("mod_time", "date", "access_time", "attr_time")
@@ -167,6 +171,7 @@ class IsoRecord:
             name_type=name_type,
             modified=modified,
             record=rec,
+            is_symlink=is_symlink,
         )
 
 
@@ -176,7 +181,9 @@ def _to_epoch(val) -> float | None:
         return None
     if isinstance(val, (int, float)):
         return float(val)
-    # pycdlib uses its own date structs; try common attributes.
+    if hasattr(val, "years_since_1900"):
+        return _dir_record_epoch(val)
+    # UDF timestamps (and similar structs) carry calendar fields.
     for attr in ("year", "month", "day", "hour", "minute", "second"):
         if not hasattr(val, attr):
             return None
@@ -197,6 +204,27 @@ def _to_epoch(val) -> float | None:
         return None
 
 
+def _dir_record_epoch(val) -> float | None:
+    """Epoch seconds of an ISO9660 directory record date (ECMA-119 9.1.5).
+
+    The year is stored as years since 1900 and the zone as a signed count
+    of 15-minute intervals east of UTC.  An all-zero date means "unset".
+    """
+    try:
+        fields = (1900 + int(val.years_since_1900), int(val.month),
+                  int(val.day_of_month), int(val.hour), int(val.minute),
+                  int(val.second))
+        offset = int(val.gmtoffset) * 15 * 60
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if fields[1] == 0 or fields[2] == 0:
+        return None
+    try:
+        return float(calendar.timegm((*fields, 0, 0, 0)) - offset)
+    except (OverflowError, ValueError):
+        return None
+
+
 _SIZE_UNITS: tuple[str, ...] = ("B", "KiB", "MiB", "GiB", "TiB")
 
 
@@ -214,8 +242,8 @@ def _human_size(n: float | None) -> str:
         return "0 B"
     if value < 0:
         value = 0.0
-    # Walk the unit table; stop at the first unit whose threshold the
-    # value no longer crosses, or at the last unit (TiB) as a ceiling.
+    # Walk the unit table; stop at the first unit the value fits below
+    # (under 1024 of it), or at the last unit (TiB) as a ceiling.
     for unit in _SIZE_UNITS:
         if value < 1024.0 or unit == _SIZE_UNITS[-1]:
             if unit == "B":

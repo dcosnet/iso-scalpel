@@ -74,13 +74,13 @@ class PropertiesDialog(QDialog):
         info.addRow("Extensions:", QLabel(", ".join(props.extensions) or "(none)"))
 
         # --- buttons -------------------------------------------------------
-        self.apply_label_btn = QPushButton("Apply Label")
+        self.apply_label_btn = QPushButton("Apply")
         self.apply_label_btn.setToolTip(
-            "Write the volume label back to the image (does not save to disk)")
+            "Write these identifiers into the image (save the image to keep them)")
         buttons = QDialogButtonBox(QDialogButtonBox.Close)
         buttons.rejected.connect(self.reject)
         buttons.accepted.connect(self.accept)
-        self.apply_label_btn.clicked.connect(self._apply_label)
+        self.apply_label_btn.clicked.connect(self._apply)
 
         bl = QHBoxLayout()
         bl.addWidget(self.apply_label_btn)
@@ -93,8 +93,14 @@ class PropertiesDialog(QDialog):
         layout.addStretch(1)
         layout.addLayout(bl)
 
-    def _apply_label(self) -> None:
-        self._handler.set_volume_label(self.volume_label.text())
-        self.publisher.setEnabled(False)
-        self.preparer.setEnabled(False)
-        self.application.setEnabled(False)
+    def _apply(self) -> None:
+        self._handler.set_identifiers(
+            volume_label=self.volume_label.text(),
+            publisher=self.publisher.text(),
+            preparer=self.preparer.text(),
+            application=self.application.text(),
+            system_id=self.system_id.text(),
+            volume_set_id=self.volume_set_id.text(),
+        )
+        self.volume_label.setText(self._handler.get_properties().volume_label)
+        self.apply_label_btn.setText("Applied")

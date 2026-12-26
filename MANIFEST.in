@@ -5,13 +5,12 @@
 include README.md
 include QUICKSTART.md
 include BLOG.md
+include CHANGELOG.md
 include LICENSE
 include MANIFEST.in
 include requirements.txt
-include pytest.ini
 
 recursive-include iso_scalpel *.py
-recursive-include resources *
 recursive-include tests *.py *.md
 
 # Exclude dev/build artifacts

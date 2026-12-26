@@ -37,7 +37,7 @@ from ..iso_handler import NewIsoOptions
 
 
 class NewIsoDialog(QDialog):
-    """Collect the options used to create a fresh image."""
+    """Collect the options for a new image."""
 
     def __init__(self, settings, parent=None):
         super().__init__(parent)
@@ -88,17 +88,17 @@ class NewIsoDialog(QDialog):
         ext_grid.addWidget(self.rock_ridge, 3, 0, 1, 2)
 
         self.rr_version = QComboBox()
-        self.rr_version.addItems(["1.09", "1.12"])
+        self.rr_version.addItems(["1.09", "1.10", "1.12"])
         self.rr_version.setCurrentText(settings.default_rock_ridge or "1.09")
         ext_grid.addWidget(QLabel("Rock Ridge version:"), 4, 0)
         ext_grid.addWidget(self.rr_version, 4, 1)
 
-        self.udf = QCheckBox("UDF (Universal Disk Format — new in this port)")
+        self.udf = QCheckBox("UDF (Universal Disk Format, 2048-byte blocks only)")
         self.udf.setChecked(bool(settings.default_udf))
         ext_grid.addWidget(self.udf, 5, 0, 1, 2)
 
         self.udf_version = QComboBox()
-        self.udf_version.addItems(["2.50", "2.60"])
+        self.udf_version.addItems(["2.60"])
         self.udf_version.setCurrentText(settings.default_udf or "2.60")
         ext_grid.addWidget(QLabel("UDF version:"), 6, 0)
         ext_grid.addWidget(self.udf_version, 6, 1)
@@ -112,6 +112,9 @@ class NewIsoDialog(QDialog):
         self.block_size.addItems(["2048", "4096", "8192"])
         self.block_size.setCurrentText(str(settings.default_block_size))
         ext_grid.addWidget(self.block_size, 8, 1)
+        # pycdlib writes UDF only with 2048-byte logical blocks.
+        self.udf.toggled.connect(self._sync_block_size)
+        self._sync_block_size(self.udf.isChecked())
 
         # --- buttons -------------------------------------------------------
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -123,6 +126,11 @@ class NewIsoDialog(QDialog):
         layout.addWidget(ext_group)
         layout.addStretch(1)
         layout.addWidget(buttons)
+
+    def _sync_block_size(self, udf_on: bool) -> None:
+        if udf_on:
+            self.block_size.setCurrentText("2048")
+        self.block_size.setEnabled(not udf_on)
 
     # ------------------------------------------------------------------ result
     def options(self) -> NewIsoOptions:

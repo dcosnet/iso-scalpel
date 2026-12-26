@@ -42,9 +42,9 @@ class AboutDialog(QDialog):
             "<p>Supported features:</p>"
             "<ul>"
             "<li>ISO9660 levels 1–3</li>"  # noqa: RUF001 -- intentional en dash in UI copy
-            "<li>Rock Ridge (1.09 / 1.12) — Unix long names &amp; permissions</li>"
+            "<li>Rock Ridge (1.09 / 1.10 / 1.12) — Unix long names &amp; permissions</li>"
             "<li>Joliet (1 / 2 / 3) — Microsoft long names</li>"
-            "<li><b>UDF 2.50 / 2.60</b> — Universal Disk Format</li>"
+            "<li>UDF — Universal Disk Format</li>"
             "<li>El Torito boot images (BIOS / EFI)</li>"
             "<li>Add / extract / rename / delete files &amp; folders</li>"
             "<li>Volume metadata editing</li>"

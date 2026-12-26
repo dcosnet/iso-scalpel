@@ -148,7 +148,7 @@ class DistroInfo:
     Attributes
     ----------
     id:
-        Lowercase canonical id: ``"arch"``, ``"debian"``, ``"ubuntu"``,
+        Lowercase distro id: ``"arch"``, ``"debian"``, ``"ubuntu"``,
         ``"fedora"``, ``"opensuse"``, ``"macos"``, ``"windows"`` or
         ``"unknown"``.
     id_like:
@@ -492,10 +492,13 @@ def build_strategies(
         venv_dir = project_root_resolved / ".venv"
         # Quote each pip spec so >= doesn't trigger shell redirection.
         specs = " ".join(_shell_quote(_pip_spec(m)) for m in missing)
+        py = _shell_quote(sys.executable)
+        venv = _shell_quote(str(venv_dir))
+        venv_py = _shell_quote(str(venv_dir / "bin" / "python"))
         chain = (
-            f"{sys.executable} -m venv {venv_dir} "
-            f"&& {venv_dir}/bin/python -m pip install --upgrade pip "
-            f"&& {venv_dir}/bin/python -m pip install {specs}"
+            f"{py} -m venv {venv} "
+            f"&& {venv_py} -m pip install --upgrade pip "
+            f"&& {venv_py} -m pip install {specs}"
         )
         strategies.append(InstallStrategy(
             description="project venv (recommended on Arch / PEP 668 distros)",
@@ -667,7 +670,7 @@ def format_missing_report(
                 "(`python -m venv .venv`) or use the distro package instead."
             )
     lines.append("")
-    lines.append("See requirements.txt for the canonical version pins.")
+    lines.append("Minimum versions are listed in requirements.txt.")
     return "\n".join(lines)
 
 
@@ -826,8 +829,8 @@ def offer_to_install(
     print("     .venv/bin/python main.py")
     print("  2. Install the distro packages (example for Arch):")
     print("     sudo pacman -S python-pyside6 python-pycdlib")
-    print("  3. Install ISO Scalpel itself as a pipx app (after publishing):")
-    print("     pipx install iso-scalpel")
+    print("  3. Install ISO Scalpel itself as a pipx app, from this folder:")
+    print("     pipx install .")
     return False
 
 

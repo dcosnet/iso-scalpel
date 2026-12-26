@@ -21,7 +21,7 @@ Supports ISO9660, Rock Ridge, Joliet, UDF and El Torito boot images.
 # or write to the Free Software Foundation, Inc., 51 Franklin Street,
 # Fifth Floor, Boston, MA  02110-1301 USA.
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 __app_name__ = "ISO Scalpel"
 __author__ = "Jeremy Anderson <info@dcos.net>"
 __author_url__ = "https://dcos.net"

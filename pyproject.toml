@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "iso-scalpel"
-version = "1.1.0"
+version = "1.2.0"
 description = "A PySide6 disc-image editor built on pycdlib."
 readme = "README.md"
 license = { text = "GPL-2.0-or-later" }
@@ -31,16 +31,18 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: System :: Archiving",
 ]
 
 [project.urls]
 Homepage = "https://dcos.net"
-Repository = "https://dcos.net"
+Repository = "https://github.com/dcosnet/iso-scalpel"
 
 [project.scripts]
-# After `pipx install iso-scalpel` the user gets a `iso-scalpel` command.
+# `pip install .` or `pipx install .` from the source folder provides both.
 iso-scalpel = "iso_scalpel.app:run_argv"
+iso-scalpel-cli = "iso_scalpel.cli:main"
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
@@ -49,21 +51,14 @@ dev = ["pytest>=7", "ruff>=0.6"]
 [tool.setuptools]
 # Use package discovery for the iso_scalpel package.
 packages = { find = { include = ["iso_scalpel*"] } }
-include-package-data = true
-
-[tool.setuptools.package-data]
-iso_scalpel = ["../resources/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra -q --tb=short"
 
 # --------------------------------------------------------------------------
-# Ruff configuration -- locks in the coding standards applied during the
-# QA pass: PEP 8 style, PEP 585/604 annotations, SEI CERT error-handling
-# rules (no blind except, no silent try-except-pass), MISRA-aligned
-# immutability rules (no mutable defaults, no function calls in defaults),
-# and POSIX-friendly shebang discipline.
+# Ruff configuration: PEP 8 style, PEP 585/604 annotations, no blind or
+# silent exception handling, no mutable or call defaults, shebang checks.
 # --------------------------------------------------------------------------
 [tool.ruff]
 line-length = 100

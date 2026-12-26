@@ -77,18 +77,17 @@ class BootDialog(QDialog):
             self.platform.setCurrentIndex(3)
 
         self.media = QComboBox()
-        # pycdlib accepts: 'noemul', 'floppy', 'hdemul'.  Floppy geometry is
-        # conveyed via boot_load_size, so we offer the common sizes as a hint.
+        # pycdlib accepts 'noemul', 'floppy' and 'hdemul'.  For floppy
+        # emulation it picks 1.2, 1.44 or 2.88 MiB from the boot file's size,
+        # which must be exactly one of those.
         self._media_items = [
             ("noemul (no emulation)", "noemul"),
-            ("floppy 1.2 MiB", "floppy"),
-            ("floppy 1.44 MiB", "floppy"),
-            ("floppy 2.88 MiB", "floppy"),
+            ("floppy (1.2 / 1.44 / 2.88 MiB, from the image size)", "floppy"),
             ("hdemul (hard disk)", "hdemul"),
         ]
         for label, _val in self._media_items:
             self.media.addItem(label)
-        cur = {"noemul": 0, "floppy": 1, "hdemul": 4}.get(info.media_name, 0)
+        cur = {"noemul": 0, "floppy": 1, "hdemul": 2}.get(info.media_name, 0)
         self.media.setCurrentIndex(cur)
         f.addRow("Media:", self.media)
 

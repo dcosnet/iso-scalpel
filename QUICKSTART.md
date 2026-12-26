@@ -1,30 +1,27 @@
 # Quick Start
 
-Install and run ISO Scalpel in under five minutes.
-
-> **Prerequisite:** Python 3.10+. Check with `python3 --version`.
+> **Prerequisite:** Python 3.10 or newer (`python3 --version`).
 
 ## Install
 
 ```bash
-tar xzf iso-scalpel-1.1.0.tar.gz
-cd iso-scalpel-1.1.0
+tar xzf iso-scalpel-1.2.0.tar.gz
+cd iso-scalpel
 
 python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
+. .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-> **On Arch / Fedora / Debian 12+ (PEP 668 distros):** do **not** run
-> `pip install` against the system Python -- it will be refused with
-> `externally-managed-environment`.  Always use a project venv as shown
-> above, install the distro packages (`sudo pacman -S python-pyside6
-> python-pycdlib`), or `pipx install iso-scalpel` once published.  If
-> you launch `python main.py` without dependencies installed, ISO
-> Scalpel will detect your distro and offer the right install command.
+On PEP 668 distributions (Arch, Fedora, Debian 12+) `pip install` against
+the system Python is refused, so use the venv above or the distro
+packages (for example `sudo pacman -S python-pyside6 python-pycdlib`).
+Run `python main.py --check-deps` to see what is missing.
 
-On minimal Linux, also install the Qt runtime libraries:
+To install commands on your PATH instead: `pip install .` in a venv, or
+`pipx install .`. That gives `iso-scalpel` (GUI) and `iso-scalpel-cli`.
+
+On a minimal Debian or Ubuntu system, also install the Qt runtime:
 
 ```bash
 sudo apt install libegl1 libgl1 libglib2.0-0 libfontconfig1 \
@@ -36,177 +33,122 @@ sudo apt install libegl1 libgl1 libglib2.0-0 libfontconfig1 \
 ```bash
 python main.py                     # empty window
 python main.py my_image.iso        # open an image
-python main.py --check-deps        # report any missing dependencies and exit
-python main.py --no-install-deps   # never prompt to install missing deps
 ```
 
-If a required Python package (`PySide6`, `pycdlib`) is missing when you
-launch the GUI, ISO Scalpel will print a clear, copy-pasteable message
-listing exactly what's missing and the right install command for your
-distro (e.g. `pacman -S python-pycdlib` on Arch, `apt-get install
-python3-pycdlib` on Debian/Ubuntu, `dnf install python3-pycdlib` on
-Fedora).  When run from an interactive terminal it offers install
-strategies in order of lowest privilege first:
-
-1. **Project venv** (recommended on PEP 668 distros like Arch):
-   `python -m venv .venv && .venv/bin/pip install ...` -- no sudo, no
-   system mutation.  Afterwards run `./.venv/bin/python main.py`.
-2. **Distro package manager** with `sudo` (e.g. `sudo pacman -S
-   python-pycdlib`): shown with the exact command first, runs only after
-   you type `y`.
-3. **`pip install --user --break-system-packages`**: last-resort override
-   for PEP 668, only with explicit consent.
-
-> **Note on pipx:** `pipx install pycdlib` installs pycdlib into an
-> isolated venv that exports only its CLI tools (`pycdlib-explorer`
-> etc.) to your PATH.  The Python module is **not** importable from your
-> system interpreter, so ISO Scalpel will still report it as missing.
-> For libraries, use a project venv or the distro package instead.  For
-> the ISO Scalpel application itself, you can `pipx install iso-scalpel`
-> once it's published (see `pyproject.toml`).
-
-Pass `--no-install-deps` to skip the prompts and just exit.
-
-The window has two panes. By default the left pane is the filesystem and
-the right pane is the ISO image. Each pane has breadcrumb navigation,
-back/forward/up arrows, a filter box, and a tab bar. Press
-`Ctrl+Shift+X` to swap the panes.
+Left pane: your filesystem. Right pane: the image. `Ctrl+Shift+X` swaps
+them. The **View** box on the image pane picks the naming convention
+(UDF, Rock Ridge, Joliet, ISO 9660) the image is shown and edited in.
 
 ### Create an image
 
 1. **Image → New…** (`Ctrl+N`).
-2. Set the volume label.
-3. Tick the extensions: Joliet, Rock Ridge, UDF.
-4. Pick the ISO 9660 interchange level.
-5. Click **OK**.
+2. Set the volume label and the ISO 9660 interchange level.
+3. Tick Joliet, Rock Ridge and/or UDF (UDF fixes the block size at 2048).
+4. **OK**, then add files and **Save** (`Ctrl+S`).
 
-### Add files
+### Add, rename, delete
 
-Drag files from the filesystem pane onto a directory in the ISO pane.
-Or select them and press `Insert`. Files are written into every enabled
-naming convention; ISO 9660 names are mangled to valid 8.3 with
-collision avoidance.
+Drag files from the filesystem pane onto a folder in the image pane, or
+select them and press `Insert`. `Ctrl+Shift+N` makes a folder, `F2`
+renames, `Delete` deletes (folders with everything in them). Changes are
+written to every naming convention and kept in memory until you save.
 
 ### Extract
 
-Select entries in the ISO pane and press `Ctrl+E`.
+Select entries in the image pane and press `Ctrl+E`.
+
+### Volume identifiers
+
+**Image → Properties…** (`Alt+Enter`): edit the label, publisher,
+preparer, application, system and volume-set identifiers, then **Apply**
+and save.
 
 ### Make it bootable
 
-**Tools → Boot Image…** (`Ctrl+B`). Pick a boot image, the platform ID
-(x86 / EFI), and the media type. The boot file is added to the image
-and the boot catalog is generated.
+**Tools → Boot Image…** (`Ctrl+B`): pick the boot file on disk, the
+platform (x86 or EFI), the media type and the load size. The file is
+added to the image root and the boot catalog is created as `BOOT.CAT`.
 
 ### Compare two images
 
-**Tools → Compare Images…** (`Ctrl+D`). Pick image A and image B, click
-**Compare**. The tree shows added (`+`), removed (`-`), modified (`M`),
-and unchanged (`=`) entries. File contents are not compared — only the
-filesystem structure.
+**Tools → Compare Images…** (`Ctrl+D`): pick image A and image B and
+**Compare**. Entries are matched by path and marked added (`+`), removed
+(`-`), modified (`M`, size or date differs) or unchanged (`=`). File
+contents are not read.
 
 ## CLI
 
 ```bash
-python cli.py --help
+python cli.py --help               # or iso-scalpel-cli --help when installed
 ```
 
-### Create an image
-
 ```bash
-python cli.py new disc.iso -l MYDISC \
-    --joliet 3 --rock-ridge 1.09 --udf 2.60 \
-    --add readme.txt
-```
+# create, with Joliet + Rock Ridge + UDF, adding a file and a folder
+python cli.py new disc.iso -l MYDISC --joliet 3 --rock-ridge 1.09 --udf 2.60 \
+    --add readme.txt --add ./docs
 
-### List contents
-
-```bash
-python cli.py list disc.iso
-python cli.py list disc.iso / --view udf
-python cli.py list disc.iso -r        # recursive
-```
-
-### Show metadata
-
-```bash
+# look inside
+python cli.py list disc.iso -r
+python cli.py list disc.iso /docs --view joliet
 python cli.py info disc.iso
-```
 
-### Add to an image
+# change it (each command saves the image)
+python cli.py add disc.iso ./more.txt /docs
+python cli.py mkdir disc.iso /boot
+python cli.py mv disc.iso /docs/more.txt notes.txt
+python cli.py rm disc.iso /docs/notes.txt
+python cli.py label disc.iso --volume MYDISC2 --publisher "Me"
 
-```bash
-python cli.py add disc.iso ./file.txt /
-python cli.py add disc.iso ./folder /sub
-```
+# get files out
+python cli.py extract disc.iso /readme.txt ./readme-copy.txt
+python cli.py extract disc.iso /docs ./docs-copy
 
-### Extract
-
-```bash
-python cli.py extract disc.iso /readme.txt ./out.txt
-python cli.py extract disc.iso /sub ./out_dir
-```
-
-### Remove an entry
-
-```bash
-python cli.py rm disc.iso /old.txt
-```
-
-### Configure boot
-
-```bash
-python cli.py boot disc.iso --set boot.img --platform 0
-python cli.py boot disc.iso --set efi.img --platform 0xEF
+# boot record
+python cli.py boot disc.iso --set isolinux.bin --info-table --load-size 4
+python cli.py boot disc.iso --set efiboot.img --platform 0xEF
+python cli.py boot disc.iso
 python cli.py boot disc.iso --clear
-```
 
-### Diff two images
-
-```bash
+# compare (exit 0 same, 1 different, 2 error)
 python cli.py diff old.iso new.iso
 python cli.py diff old.iso new.iso --all
 ```
 
+Paths inside the image follow the view (`-v iso9660|rr|joliet|udf`,
+default: the richest one in the image). In the `iso9660` view file names
+end in `;1`, for example `/README.TXT;1`.
+
 ## Scripting
 
-The handler and diff engine are importable directly:
+The engine does not import Qt:
 
 ```python
 from iso_scalpel.iso_handler import IsoHandler, NewIsoOptions
 from iso_scalpel.diff import diff_images, format_diff_text
 
 iso = IsoHandler()
-iso.new(NewIsoOptions(volume_label="BACKUP", udf="2.60", joliet=3))
-iso.add_file("readme.txt", "/", iso.default_name_type())
+iso.new(NewIsoOptions(volume_label="BACKUP", joliet=3, rock_ridge="1.09"))
+nt = iso.default_name_type()
+iso.add_path("readme.txt", "/", nt)      # a file
+iso.add_path("photos", "/", nt)          # a folder, recursively
 iso.save("backup.iso")
 iso.close()
 
-# compare two images
 a = IsoHandler(); a.open("old.iso")
 b = IsoHandler(); b.open("new.iso")
 print(format_diff_text(diff_images(a, b)))
+a.close(); b.close()
 ```
 
-## Lint and tests
-
-The project ships with a locked-in `ruff` configuration (PEP 8, SEI CERT,
-MISRA-aligned immutability, POSIX shebang discipline). Run both before
-pushing:
+## Tests
 
 ```bash
-pip install -e '.[dev]'     # pytest + ruff
-ruff check .                # must report "All checks passed!"
-python -m pytest            # hermetic deps tests always run; GUI tests
-                            # self-skip when PySide6 / pycdlib are absent
+pip install -e '.[dev]'
+QT_QPA_PLATFORM=offscreen python -m pytest
 ```
 
-See [README.md · Coding standards](README.md#coding-standards) for the
-full rule set and the rationale behind each.
+## More
 
-## Where to go next
-
-- [README.md](README.md) — full feature list and API reference
-- [BLOG.md](BLOG.md) — what's new in this release
-- `iso_scalpel/iso_handler.py` — the core engine (read the docstrings)
-- `iso_scalpel/diff.py` — the diff engine
-- `~/.config/iso-scalpel/settings.json` — application settings
+- [README.md](README.md): features, CLI reference, known issues
+- [CHANGELOG.md](CHANGELOG.md): what changed in each release
+- [BLOG.md](BLOG.md): notes on this release

@@ -171,6 +171,11 @@ class IsoPane(QWidget):
             if idx >= 0:
                 self.name_type.setCurrentIndex(idx)
         self.name_type.blockSignals(False)
+        # The selector changed with signals blocked; give the model the same
+        # convention so the listing matches what the selector shows.
+        current = self.name_type.currentData()
+        if current is not None and current != self._model.name_type():
+            self._model.set_name_type(current)
 
     def _on_name_type_changed(self, _idx: int) -> None:
         nt = self.name_type.currentData()
@@ -241,21 +246,34 @@ class IsoPane(QWidget):
             self._history = self._history[: self._history_idx + 1]
             self._history.append(path)
             self._history_idx = len(self._history) - 1
+        self._show_dir(path)
         self._rebuild_breadcrumbs(path)
         self.navChanged.emit()
+
+    def _show_dir(self, path: str) -> None:
+        """Expand the tree down to ``path``, select it and scroll it into view.
+
+        The root ``/`` is the top level of the tree: selection is cleared
+        and the view returns to the top.
+        """
+        idx = self._model.index_from_path(path)
+        if not idx.isValid():
+            self.view.clearSelection()
+            self.view.scrollToTop()
+            return
+        parent = idx.parent()
+        while parent.isValid():
+            self.view.expand(parent)
+            parent = parent.parent()
+        self.view.expand(idx)
+        self.view.setCurrentIndex(idx)
+        self.view.scrollTo(idx)
 
     def go_up(self) -> None:
         cur = self.current_dir()
         parent = cur.rpartition("/")[0] or "/"
         if parent != cur:
             self._visit(parent)
-            # try to select the dir we came from
-            for r in range(self._model.rowCount()):
-                idx = self._model.index(r, 0)
-                rec = idx.data(Qt.UserRole)
-                if rec and rec.path == cur:
-                    self.view.setCurrentIndex(idx)
-                    break
 
     def go_back(self) -> None:
         if self._history_idx > 0:
@@ -293,6 +311,7 @@ class IsoPane(QWidget):
             it = self._crumb_layout.takeAt(0)
             w = it.widget()
             if w is not None:
+                w.hide()
                 w.deleteLater()
         if not self._handler.is_open:
             placeholder = QLabel("ISO image — (none)")

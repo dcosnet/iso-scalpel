@@ -62,8 +62,8 @@ from .dialogs.extract_dialog import ExtractDialog
 from .dialogs.new_iso_dialog import NewIsoDialog
 from .dialogs.properties_dialog import PropertiesDialog
 from .dialogs.settings_dialog import SettingsDialog
-from .iso_handler import IsoHandler
-from .iso_record import NAME_TYPE_LABELS, NameType
+from .iso_handler import IsoHandler, SaveCancelled
+from .iso_record import NAME_TYPE_LABELS
 from .widgets.fs_pane import FsPane
 from .widgets.iso_pane import IsoPane
 
@@ -96,9 +96,9 @@ class MainWindow(QMainWindow):
         self._iso_pane = IsoPane(self._handler, self._settings)
         self._iso_pane.refresh()
 
-        # wrap each pane in a tab widget so the user can open multiple
-        # filesystem folders / multiple ISOs (ISO tabs come later; for now
-        # each side is a single-tab container that is swap-aware).
+        # Wrap each pane in a tab widget.  The filesystem side takes extra
+        # folder tabs (Navigate > New Tab, Ctrl+T); the image side holds the open
+        # image.  Both containers follow the panes when they are swapped.
         self._left_tabs = _PaneTabWidget("Filesystem")
         self._left_tabs.addTab(self._fs_pane, "FS")
         self._right_tabs = _PaneTabWidget("ISO Image")
@@ -444,7 +444,6 @@ class MainWindow(QMainWindow):
 
     def on_new_tab(self) -> None:
         """Open a new filesystem tab in the filesystem side."""
-        # For now: spawn a new FsPane in the filesystem tab widget.
         new_pane = FsPane(self._settings)
         container = self._left_tabs if self._left_is_fs else self._right_tabs
         container.addTab(new_pane, "FS")
@@ -553,6 +552,10 @@ class MainWindow(QMainWindow):
         self._handler.progress_cb = self._make_save_progress(prog)
         try:
             self._handler.save(path)
+        except SaveCancelled:
+            prog.close()
+            self._status("Save cancelled; the file on disk is unchanged.")
+            return
         except Exception as exc:  # noqa: BLE001 -- user-facing error boundary
             QMessageBox.critical(self, "Save", f"Failed to save image:\n{exc}")
             prog.close()
@@ -616,12 +619,7 @@ class MainWindow(QMainWindow):
             prog.setValue(i)
             QApplication.processEvents()
             try:
-                if os.path.isdir(p):
-                    name = os.path.basename(p)
-                    new_dir = self._handler.add_directory(target, nt, name)
-                    self._import_dir(p, target.rstrip("/") + "/" + new_dir, nt)
-                else:
-                    self._handler.add_file(p, target, nt, nice_name=os.path.basename(p))
+                self._handler.add_path(p, target, nt)
                 ok += 1
             except Exception as exc:  # noqa: BLE001 -- user-facing error boundary
                 if not self._ask_continue("Add", p, exc):
@@ -632,15 +630,6 @@ class MainWindow(QMainWindow):
         self._update_actions()
         self._update_status()
         self._status(f"Added {ok} item(s).")
-
-    def _import_dir(self, local_dir: str, iso_dir: str, nt: NameType) -> None:
-        for entry in sorted(os.listdir(local_dir)):
-            full = os.path.join(local_dir, entry)
-            if os.path.isdir(full):
-                new_dir = self._handler.add_directory(iso_dir, nt, entry)
-                self._import_dir(full, iso_dir.rstrip("/") + "/" + new_dir, nt)
-            else:
-                self._handler.add_file(full, iso_dir, nt, nice_name=entry)
 
     def on_extract(self) -> None:
         records = self._iso_pane.selected_records()
